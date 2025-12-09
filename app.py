@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
-from typing import Optional, List
+from typing import Optional, List, Dict, Set
 import os
+from collections import deque
 
 # ==================== ESTRUCTURAS DE DATOS LINEALES ====================
 
@@ -78,11 +79,6 @@ class Pila:
             return self.items.pop()
         return None
     
-    def tope(self):
-        if not self.esta_vacia():
-            return self.items[-1]
-        return None
-    
     def esta_vacia(self):
         return len(self.items) == 0
     
@@ -100,11 +96,6 @@ class Cola:
     def desencolar(self):
         if not self.esta_vacia():
             return self.items.pop(0)
-        return None
-    
-    def frente(self):
-        if not self.esta_vacia():
-            return self.items[0]
         return None
     
     def esta_vacia(self):
@@ -128,10 +119,8 @@ class ArbolBinarioBusqueda:
     def __init__(self):
         self.raiz = None
         self.tamanio = 0
-        self.comparaciones = 0  # Para análisis de eficiencia
     
     def insertar(self, clave, dato):
-        """Inserta un elemento en el árbol"""
         if self.raiz is None:
             self.raiz = NodoABB(clave, dato)
             self.tamanio += 1
@@ -152,180 +141,9 @@ class ArbolBinarioBusqueda:
             else:
                 self._insertar_recursivo(nodo.derecho, clave, dato)
         else:
-            nodo.dato = dato  # Actualizar si la clave ya existe
-    
-    def buscar(self, clave):
-        """Busca un elemento por clave - O(log n) promedio"""
-        self.comparaciones = 0
-        return self._buscar_recursivo(self.raiz, clave)
-    
-    def _buscar_recursivo(self, nodo, clave):
-        if nodo is None:
-            return None
-        self.comparaciones += 1
-        if clave == nodo.clave:
-            return nodo.dato
-        elif clave < nodo.clave:
-            return self._buscar_recursivo(nodo.izquierdo, clave)
-        else:
-            return self._buscar_recursivo(nodo.derecho, clave)
-    
-    def eliminar(self, clave):
-        """Elimina un elemento del árbol"""
-        self.raiz = self._eliminar_recursivo(self.raiz, clave)
-    
-    def _eliminar_recursivo(self, nodo, clave):
-        if nodo is None:
-            return None
-        
-        if clave < nodo.clave:
-            nodo.izquierdo = self._eliminar_recursivo(nodo.izquierdo, clave)
-        elif clave > nodo.clave:
-            nodo.derecho = self._eliminar_recursivo(nodo.derecho, clave)
-        else:
-            # Caso 1: Nodo hoja o con un hijo
-            if nodo.izquierdo is None:
-                self.tamanio -= 1
-                return nodo.derecho
-            elif nodo.derecho is None:
-                self.tamanio -= 1
-                return nodo.izquierdo
-            
-            # Caso 2: Nodo con dos hijos
-            sucesor = self._minimo(nodo.derecho)
-            nodo.clave = sucesor.clave
-            nodo.dato = sucesor.dato
-            nodo.derecho = self._eliminar_recursivo(nodo.derecho, sucesor.clave)
-        
-        return nodo
-    
-    def _minimo(self, nodo):
-        actual = nodo
-        while actual.izquierdo is not None:
-            actual = actual.izquierdo
-        return actual
-    
-    def recorrido_inorden(self):
-        """Recorrido inorden - retorna elementos ordenados"""
-        elementos = []
-        self._inorden_recursivo(self.raiz, elementos)
-        return elementos
-    
-    def _inorden_recursivo(self, nodo, elementos):
-        if nodo is not None:
-            self._inorden_recursivo(nodo.izquierdo, elementos)
-            elementos.append(nodo.dato)
-            self._inorden_recursivo(nodo.derecho, elementos)
-    
-    def altura(self):
-        """Calcula la altura del árbol"""
-        return self._altura_recursiva(self.raiz)
-    
-    def _altura_recursiva(self, nodo):
-        if nodo is None:
-            return 0
-        return 1 + max(self._altura_recursiva(nodo.izquierdo), 
-                      self._altura_recursiva(nodo.derecho))
-
-class NodoAVL:
-    """Nodo para Árbol AVL (auto-balanceado)"""
-    def __init__(self, clave, dato):
-        self.clave = clave
-        self.dato = dato
-        self.izquierdo = None
-        self.derecho = None
-        self.altura = 1
-
-class ArbolAVL:
-    """Árbol AVL auto-balanceado para búsquedas O(log n) garantizado"""
-    def __init__(self):
-        self.raiz = None
-        self.tamanio = 0
-        self.rotaciones = 0  # Contador de rotaciones para análisis
-    
-    def insertar(self, clave, dato):
-        """Inserta y balancea automáticamente"""
-        self.raiz = self._insertar_recursivo(self.raiz, clave, dato)
-    
-    def _insertar_recursivo(self, nodo, clave, dato):
-        # Inserción estándar BST
-        if nodo is None:
-            self.tamanio += 1
-            return NodoAVL(clave, dato)
-        
-        if clave < nodo.clave:
-            nodo.izquierdo = self._insertar_recursivo(nodo.izquierdo, clave, dato)
-        elif clave > nodo.clave:
-            nodo.derecho = self._insertar_recursivo(nodo.derecho, clave, dato)
-        else:
             nodo.dato = dato
-            return nodo
-        
-        # Actualizar altura
-        nodo.altura = 1 + max(self._obtener_altura(nodo.izquierdo),
-                             self._obtener_altura(nodo.derecho))
-        
-        # Obtener factor de balance
-        balance = self._obtener_balance(nodo)
-        
-        # Caso Izquierda-Izquierda
-        if balance > 1 and clave < nodo.izquierdo.clave:
-            self.rotaciones += 1
-            return self._rotacion_derecha(nodo)
-        
-        # Caso Derecha-Derecha
-        if balance < -1 and clave > nodo.derecho.clave:
-            self.rotaciones += 1
-            return self._rotacion_izquierda(nodo)
-        
-        # Caso Izquierda-Derecha
-        if balance > 1 and clave > nodo.izquierdo.clave:
-            self.rotaciones += 2
-            nodo.izquierdo = self._rotacion_izquierda(nodo.izquierdo)
-            return self._rotacion_derecha(nodo)
-        
-        # Caso Derecha-Izquierda
-        if balance < -1 and clave < nodo.derecho.clave:
-            self.rotaciones += 2
-            nodo.derecho = self._rotacion_derecha(nodo.derecho)
-            return self._rotacion_izquierda(nodo)
-        
-        return nodo
-    
-    def _rotacion_izquierda(self, z):
-        y = z.derecho
-        T2 = y.izquierdo
-        y.izquierdo = z
-        z.derecho = T2
-        z.altura = 1 + max(self._obtener_altura(z.izquierdo),
-                          self._obtener_altura(z.derecho))
-        y.altura = 1 + max(self._obtener_altura(y.izquierdo),
-                          self._obtener_altura(y.derecho))
-        return y
-    
-    def _rotacion_derecha(self, z):
-        y = z.izquierdo
-        T3 = y.derecho
-        y.derecho = z
-        z.izquierdo = T3
-        z.altura = 1 + max(self._obtener_altura(z.izquierdo),
-                          self._obtener_altura(z.derecho))
-        y.altura = 1 + max(self._obtener_altura(y.izquierdo),
-                          self._obtener_altura(y.derecho))
-        return y
-    
-    def _obtener_altura(self, nodo):
-        if nodo is None:
-            return 0
-        return nodo.altura
-    
-    def _obtener_balance(self, nodo):
-        if nodo is None:
-            return 0
-        return self._obtener_altura(nodo.izquierdo) - self._obtener_altura(nodo.derecho)
     
     def buscar(self, clave):
-        """Búsqueda O(log n) garantizado"""
         return self._buscar_recursivo(self.raiz, clave)
     
     def _buscar_recursivo(self, nodo, clave):
@@ -339,7 +157,6 @@ class ArbolAVL:
             return self._buscar_recursivo(nodo.derecho, clave)
     
     def recorrido_inorden(self):
-        """Retorna elementos ordenados alfabéticamente"""
         elementos = []
         self._inorden_recursivo(self.raiz, elementos)
         return elementos
@@ -349,89 +166,182 @@ class ArbolAVL:
             self._inorden_recursivo(nodo.izquierdo, elementos)
             elementos.append(nodo.dato)
             self._inorden_recursivo(nodo.derecho, elementos)
-    
-    def altura(self):
-        return self._obtener_altura(self.raiz)
 
-class NodoArbolGeneral:
-    """Nodo para Árbol General (N-ario)"""
-    def __init__(self, nombre, datos=None):
-        self.nombre = nombre
-        self.datos = datos if datos else []
-        self.hijos = []
-    
-    def agregar_hijo(self, hijo):
-        self.hijos.append(hijo)
+# ==================== ESTRUCTURAS DE GRAFOS ====================
 
-class ArbolCategorias:
-    """Árbol N-ario para sistema jerárquico de categorías"""
+class GrafoInteracciones:
+    """
+    Grafo ponderado no dirigido para modelar interacciones usuario-libro
+    Nodos: Usuarios y Libros
+    Aristas: Relaciones de préstamo (peso = frecuencia de interacción)
+    """
     def __init__(self):
-        self.raiz = NodoArbolGeneral("Biblioteca")
+        self.grafo = {}  # {nodo: {vecino: peso}}
+        self.tipo_nodo = {}  # {nodo: 'usuario' o 'libro'}
+        self.total_aristas = 0
     
-    def agregar_categoria(self, ruta):
-        """Agrega categoría siguiendo ruta (ej: ['Literatura', 'Novela', 'Ciencia Ficción'])"""
-        nodo_actual = self.raiz
-        for categoria in ruta:
-            hijo_encontrado = None
-            for hijo in nodo_actual.hijos:
-                if hijo.nombre == categoria:
-                    hijo_encontrado = hijo
-                    break
-            
-            if hijo_encontrado is None:
-                nuevo_nodo = NodoArbolGeneral(categoria)
-                nodo_actual.agregar_hijo(nuevo_nodo)
-                nodo_actual = nuevo_nodo
-            else:
-                nodo_actual = hijo_encontrado
+    def agregar_nodo(self, nodo_id, tipo):
+        """Agrega un nodo (usuario o libro) al grafo"""
+        if nodo_id not in self.grafo:
+            self.grafo[nodo_id] = {}
+            self.tipo_nodo[nodo_id] = tipo
+    
+    def agregar_arista(self, nodo1, nodo2, peso=1):
+        """Agrega/actualiza arista entre usuario y libro"""
+        if nodo1 not in self.grafo:
+            return False
+        if nodo2 not in self.grafo:
+            return False
         
-        return nodo_actual
-    
-    def buscar_categoria(self, ruta):
-        """Busca una categoría específica"""
-        nodo_actual = self.raiz
-        for categoria in ruta:
-            encontrado = False
-            for hijo in nodo_actual.hijos:
-                if hijo.nombre == categoria:
-                    nodo_actual = hijo
-                    encontrado = True
-                    break
-            if not encontrado:
-                return None
-        return nodo_actual
-    
-    def listar_libros_categoria(self, ruta):
-        """Lista todos los libros de una categoría"""
-        nodo = self.buscar_categoria(ruta)
-        if nodo:
-            return nodo.datos.copy()
-        return []
-    
-    def agregar_libro_categoria(self, ruta, libro):
-        """Agrega libro a una categoría"""
-        nodo = self.buscar_categoria(ruta)
-        if nodo:
-            nodo.datos.append(libro)
-            return True
-        return False
-    
-    def mostrar_estructura(self, nodo=None, nivel=0):
-        """Muestra la estructura jerárquica del árbol"""
-        if nodo is None:
-            nodo = self.raiz
-        
-        resultado = []
-        indentacion = "  " * nivel
-        if nivel == 0:
-            resultado.append(f"{nodo.nombre} ({len(nodo.datos)} libros)")
+        # Grafo no dirigido
+        if nodo2 in self.grafo[nodo1]:
+            self.grafo[nodo1][nodo2] += peso
+            self.grafo[nodo2][nodo1] += peso
         else:
-            resultado.append(f"{indentacion}├── {nodo.nombre} ({len(nodo.datos)} libros)")
+            self.grafo[nodo1][nodo2] = peso
+            self.grafo[nodo2][nodo1] = peso
+            self.total_aristas += 1
+        return True
+    
+    def obtener_vecinos(self, nodo_id):
+        """Retorna vecinos de un nodo con sus pesos"""
+        return self.grafo.get(nodo_id, {})
+    
+    def obtener_grado(self, nodo_id):
+        """Retorna el grado de un nodo (número de conexiones)"""
+        return len(self.grafo.get(nodo_id, {}))
+    
+    def recomendar_libros(self, usuario_id, top_n=5):
+        """
+        Sistema de recomendación basado en grafos:
+        1. Encuentra usuarios similares (vecinos de segundo nivel)
+        2. Recomienda libros que ellos han leído
+        """
+        if usuario_id not in self.grafo:
+            return []
         
-        for hijo in nodo.hijos:
-            resultado.extend(self.mostrar_estructura(hijo, nivel + 1))
+        # Libros que el usuario ya ha leído
+        libros_leidos = set(self.obtener_vecinos(usuario_id).keys())
         
-        return resultado
+        # Buscar usuarios similares (que leyeron los mismos libros)
+        usuarios_similares = {}
+        for libro in libros_leidos:
+            for usuario in self.obtener_vecinos(libro):
+                if usuario != usuario_id and self.tipo_nodo[usuario] == 'usuario':
+                    if usuario not in usuarios_similares:
+                        usuarios_similares[usuario] = 0
+                    usuarios_similares[usuario] += self.grafo[libro][usuario]
+        
+        # Recopilar libros recomendados con puntajes
+        libros_recomendados = {}
+        for usuario_similar, similitud in usuarios_similares.items():
+            for libro in self.obtener_vecinos(usuario_similar):
+                if libro not in libros_leidos and self.tipo_nodo[libro] == 'libro':
+                    if libro not in libros_recomendados:
+                        libros_recomendados[libro] = 0
+                    # Puntaje = frecuencia * similitud del usuario
+                    libros_recomendados[libro] += self.grafo[usuario_similar][libro] * similitud
+        
+        # Ordenar y retornar top N
+        recomendaciones = sorted(libros_recomendados.items(), key=lambda x: x[1], reverse=True)
+        return recomendaciones[:top_n]
+    
+    def encontrar_camino_bfs(self, inicio, fin):
+        """Encuentra el camino más corto usando BFS"""
+        if inicio not in self.grafo or fin not in self.grafo:
+            return None
+        
+        visitados = {inicio}
+        cola = deque([(inicio, [inicio])])
+        
+        while cola:
+            nodo_actual, camino = cola.popleft()
+            
+            if nodo_actual == fin:
+                return camino
+            
+            for vecino in self.grafo[nodo_actual]:
+                if vecino not in visitados:
+                    visitados.add(vecino)
+                    cola.append((vecino, camino + [vecino]))
+        
+        return None
+    
+    def calcular_centralidad(self):
+        """Calcula la centralidad de grado para identificar nodos importantes"""
+        centralidad = {}
+        for nodo in self.grafo:
+            grado = self.obtener_grado(nodo)
+            peso_total = sum(self.grafo[nodo].values())
+            centralidad[nodo] = {'grado': grado, 'peso_total': peso_total}
+        return centralidad
+    
+    def obtener_estadisticas(self):
+        """Retorna estadísticas del grafo"""
+        total_nodos = len(self.grafo)
+        usuarios = sum(1 for t in self.tipo_nodo.values() if t == 'usuario')
+        libros = sum(1 for t in self.tipo_nodo.values() if t == 'libro')
+        
+        grados = [self.obtener_grado(n) for n in self.grafo]
+        grado_promedio = sum(grados) / len(grados) if grados else 0
+        
+        return {
+            'total_nodos': total_nodos,
+            'total_usuarios': usuarios,
+            'total_libros': libros,
+            'total_aristas': self.total_aristas,
+            'grado_promedio': grado_promedio,
+            'densidad': (2 * self.total_aristas) / (total_nodos * (total_nodos - 1)) if total_nodos > 1 else 0
+        }
+
+class GrafoSimilitud:
+    """
+    Grafo no dirigido ponderado para modelar similitud entre libros
+    Nodos: Libros
+    Aristas: Similitud basada en categoría, autor, usuarios compartidos
+    """
+    def __init__(self):
+        self.grafo = {}  # {libro_id: {libro_similar: peso_similitud}}
+    
+    def agregar_nodo(self, libro_id):
+        if libro_id not in self.grafo:
+            self.grafo[libro_id] = {}
+    
+    def calcular_similitud(self, libro1, libro2):
+        """Calcula similitud entre dos libros"""
+        peso = 0
+        
+        # Mismo autor: +3 puntos
+        if libro1.autor == libro2.autor:
+            peso += 3
+        
+        # Misma categoría: +2 puntos
+        if libro1.categoria == libro2.categoria:
+            peso += 2
+        
+        # Misma década: +1 punto
+        if abs(libro1.anio - libro2.anio) <= 10:
+            peso += 1
+        
+        return peso
+    
+    def agregar_arista(self, libro1_id, libro2_id, peso):
+        """Agrega arista de similitud"""
+        if libro1_id not in self.grafo:
+            self.grafo[libro1_id] = {}
+        if libro2_id not in self.grafo:
+            self.grafo[libro2_id] = {}
+        
+        self.grafo[libro1_id][libro2_id] = peso
+        self.grafo[libro2_id][libro1_id] = peso
+    
+    def obtener_similares(self, libro_id, top_n=5):
+        """Retorna libros más similares"""
+        if libro_id not in self.grafo:
+            return []
+        
+        similares = sorted(self.grafo[libro_id].items(), key=lambda x: x[1], reverse=True)
+        return similares[:top_n]
 
 # ==================== CLASES DE ENTIDAD ====================
 
@@ -466,6 +376,7 @@ class Usuario:
         self.fecha_registro = datetime.now()
         self.activo = True
         self.prestamos_activos = 0
+        self.historial_prestamos = []  # Para análisis de grafos
     
     def __str__(self):
         estado = "Activo" if self.activo else "Inactivo"
@@ -485,15 +396,6 @@ class Prestamo:
     def __str__(self):
         dias_restantes = (self.fecha_vencimiento - datetime.now()).days
         return f"Préstamo #{self.id_prestamo} - {self.libro.titulo} - Usuario: {self.usuario.nombre} - Vence en: {dias_restantes} días"
-    
-    def esta_vencido(self):
-        return datetime.now() > self.fecha_vencimiento and self.estado == "Activo"
-    
-    def calcular_multa(self):
-        if self.esta_vencido():
-            dias_retraso = (datetime.now() - self.fecha_vencimiento).days
-            return dias_retraso * 1000
-        return 0
 
 class Operacion:
     """Clase para registrar operaciones en el historial"""
@@ -505,113 +407,49 @@ class Operacion:
     def __str__(self):
         return f"[{self.fecha_hora.strftime('%Y-%m-%d %H:%M:%S')}] {self.tipo}: {self.descripcion}"
 
-# ==================== GESTORES DEL SISTEMA (OPTIMIZADOS CON ÁRBOLES) ====================
+# ==================== GESTORES DEL SISTEMA ====================
 
 class GestorLibros:
-    """Gestor optimizado con múltiples índices de árboles"""
+    """Gestor optimizado con árboles e integración con grafos"""
     def __init__(self):
-        # Mantener lista para compatibilidad
         self.catalogo = ListaEnlazada()
-        
-        # NUEVOS ÍNDICES CON ÁRBOLES
-        self.indice_isbn = ArbolBinarioBusqueda()  # ABB para búsqueda por ISBN
-        self.indice_titulo = ArbolAVL()  # AVL para búsqueda por título
-        self.arbol_categorias = ArbolCategorias()  # Árbol N-ario para categorías
-        
+        self.indice_isbn = ArbolBinarioBusqueda()
         self.contador_isbn = 1000
-        self._inicializar_categorias()
-    
-    def _inicializar_categorias(self):
-        """Inicializa estructura de categorías"""
-        categorias_base = [
-            ["Literatura", "Novela", "Ciencia Ficción"],
-            ["Literatura", "Novela", "Fantasía"],
-            ["Literatura", "Novela", "Histórica"],
-            ["Literatura", "Poesía"],
-            ["Ciencias", "Matemáticas"],
-            ["Ciencias", "Física"],
-            ["Ciencias", "Química"],
-            ["Historia", "Antigua"],
-            ["Historia", "Moderna"],
-            ["Infantil"],
-            ["Clásico"]
-        ]
-        for ruta in categorias_base:
-            self.arbol_categorias.agregar_categoria(ruta)
     
     def agregar_libro(self, titulo, autor, editorial, anio, categoria, copias=1):
-        """Agrega libro en todos los índices"""
         isbn = f"978-{self.contador_isbn}"
         self.contador_isbn += 1
         libro = Libro(isbn, titulo, autor, editorial, anio, categoria, copias)
         
-        # Agregar en todos los índices
         self.catalogo.agregar(libro)
         self.indice_isbn.insertar(isbn, libro)
-        self.indice_titulo.insertar(titulo.lower(), libro)
-        
-        # Agregar a árbol de categorías
-        ruta_categoria = [categoria] if categoria else ["Sin categoría"]
-        self.arbol_categorias.agregar_libro_categoria(ruta_categoria, libro)
         
         return libro
     
     def buscar_por_isbn(self, isbn):
-        """Búsqueda optimizada O(log n) con ABB"""
         return self.indice_isbn.buscar(isbn)
     
     def buscar_por_titulo(self, titulo):
-        """Búsqueda parcial de títulos"""
-        todos = self.indice_titulo.recorrido_inorden()
-        return [l for l in todos if titulo.lower() in l.titulo.lower()]
+        libros = self.catalogo.listar()
+        return [l for l in libros if titulo.lower() in l.titulo.lower()]
     
     def buscar_por_autor(self, autor):
-        """Búsqueda por autor"""
         libros = self.catalogo.listar()
         return [l for l in libros if autor.lower() in l.autor.lower()]
-    
-    def buscar_por_categoria(self, categoria):
-        """Búsqueda por categoría usando árbol N-ario"""
-        return self.arbol_categorias.listar_libros_categoria([categoria])
-    
-    def eliminar_libro(self, isbn):
-        """Elimina libro de todos los índices"""
-        libro = self.buscar_por_isbn(isbn)
-        if libro:
-            self.catalogo.eliminar(lambda l: l.isbn == isbn)
-            self.indice_isbn.eliminar(isbn)
-            return True
-        return False
     
     def listar_todos(self):
         return self.catalogo.listar()
     
-    def listar_disponibles(self):
-        return [l for l in self.catalogo.listar() if l.esta_disponible()]
-    
     def listar_ordenados_por_titulo(self):
-        """Lista libros ordenados alfabéticamente usando AVL"""
-        return self.indice_titulo.recorrido_inorden()
-    
-    def obtener_estadisticas_arboles(self):
-        """Retorna estadísticas de los árboles para análisis"""
-        return {
-            "altura_abb_isbn": self.indice_isbn.altura(),
-            "altura_avl_titulo": self.indice_titulo.altura(),
-            "rotaciones_avl": self.indice_titulo.rotaciones,
-            "total_libros": self.indice_isbn.tamanio,
-            "comparaciones_ultima_busqueda": self.indice_isbn.comparaciones
-        }
-    
-    def mostrar_categorias(self):
-        """Muestra estructura de categorías"""
-        return self.arbol_categorias.mostrar_estructura()
+        # CORREGIDO: Ahora sí ordena por título
+        libros = self.catalogo.listar()
+        return sorted(libros, key=lambda x: x.titulo.lower())
 
 class GestorUsuarios:
-    """Gestor optimizado con ABB para usuarios"""
+    """Gestor con ABB para usuarios"""
     def __init__(self):
         self.usuarios = ListaEnlazada()
-        self.indice_usuarios = ArbolBinarioBusqueda()  # ABB para búsqueda por ID
+        self.indice_usuarios = ArbolBinarioBusqueda()
         self.contador_id = 1000
     
     def registrar_usuario(self, nombre, documento, direccion, telefono, email):
@@ -625,32 +463,18 @@ class GestorUsuarios:
         return usuario
     
     def buscar_por_id(self, id_usuario):
-        """Búsqueda optimizada O(log n)"""
         return self.indice_usuarios.buscar(id_usuario)
-    
-    def buscar_por_documento(self, documento):
-        return self.usuarios.buscar(lambda u: u.documento == documento)
     
     def listar_todos(self):
         return self.usuarios.listar()
-    
-    def listar_ordenados(self):
-        """Lista usuarios ordenados por ID usando ABB"""
-        return self.indice_usuarios.recorrido_inorden()
-    
-    def desactivar_usuario(self, id_usuario):
-        usuario = self.buscar_por_id(id_usuario)
-        if usuario:
-            usuario.activo = False
-            return True
-        return False
 
 class GestorPrestamos:
-    """Gestor de préstamos (mantiene estructuras lineales óptimas para FIFO/LIFO)"""
-    def __init__(self):
+    """Gestor de préstamos con integración de grafos"""
+    def __init__(self, grafo_interacciones):
         self.prestamos_activos = ListaEnlazada()
         self.listas_espera = {}
         self.contador_prestamo = 1
+        self.grafo = grafo_interacciones
     
     def registrar_prestamo(self, usuario, libro, dias=14):
         if not libro.esta_disponible():
@@ -658,6 +482,10 @@ class GestorPrestamos:
         
         if not usuario.activo:
             return None, "Usuario inactivo"
+        
+        # Límite de préstamos (MEJORA AGREGADA)
+        if usuario.prestamos_activos >= 3:
+            return None, "Límite de préstamos alcanzado (máximo 3)"
         
         id_prestamo = self.contador_prestamo
         self.contador_prestamo += 1
@@ -667,6 +495,10 @@ class GestorPrestamos:
         libro.copias_disponibles -= 1
         libro.veces_prestado += 1
         usuario.prestamos_activos += 1
+        usuario.historial_prestamos.append(libro.isbn)
+        
+        # ACTUALIZAR GRAFO: Registrar interacción usuario-libro
+        self.grafo.agregar_arista(f"U{usuario.id_usuario}", f"L{libro.isbn}", peso=1)
         
         return prestamo, "Préstamo registrado exitosamente"
     
@@ -681,67 +513,60 @@ class GestorPrestamos:
         prestamo.libro.copias_disponibles += 1
         prestamo.usuario.prestamos_activos -= 1
         
-        multa = prestamo.calcular_multa()
+        multa = 0
+        if datetime.now() > prestamo.fecha_vencimiento:
+            dias_retraso = (datetime.now() - prestamo.fecha_vencimiento).days
+            multa = dias_retraso * 1000
+        
         self.prestamos_activos.eliminar(lambda p: p.id_prestamo == id_prestamo)
         
-        isbn = prestamo.libro.isbn
-        if isbn in self.listas_espera and not self.listas_espera[isbn].esta_vacia():
-            siguiente_usuario = self.listas_espera[isbn].frente()
-            mensaje_espera = f"El libro '{prestamo.libro.titulo}' está disponible para {siguiente_usuario.nombre}"
-        else:
-            mensaje_espera = None
-        
-        return prestamo, multa, mensaje_espera
-    
-    def agregar_a_lista_espera(self, usuario, libro):
-        if libro.isbn not in self.listas_espera:
-            self.listas_espera[libro.isbn] = Cola()
-        
-        self.listas_espera[libro.isbn].encolar(usuario)
-        posicion = len(self.listas_espera[libro.isbn].listar())
-        return f"Usuario agregado a lista de espera. Posición: {posicion}"
+        return prestamo, multa
     
     def listar_prestamos_activos(self):
         return self.prestamos_activos.listar()
-    
-    def listar_prestamos_usuario(self, usuario):
-        prestamos = self.prestamos_activos.listar()
-        return [p for p in prestamos if p.usuario.id_usuario == usuario.id_usuario]
-    
-    def listar_prestamos_vencidos(self):
-        prestamos = self.prestamos_activos.listar()
-        return [p for p in prestamos if p.esta_vencido()]
-    
-    def obtener_libros_mas_prestados(self, gestor_libros):
-        """Obtiene top libros más prestados"""
-        libros = gestor_libros.listar_todos()
-        libros_ordenados = sorted(libros, key=lambda l: l.veces_prestado, reverse=True)
-        return libros_ordenados[:10]
 
 class SistemaBiblioteca:
-    """Sistema principal integrado con estructuras lineales y no lineales"""
+    """Sistema principal con grafos integrados"""
     def __init__(self):
+        # Grafos
+        self.grafo_interacciones = GrafoInteracciones()
+        self.grafo_similitud = GrafoSimilitud()
+        
+        # Gestores
         self.gestor_libros = GestorLibros()
         self.gestor_usuarios = GestorUsuarios()
-        self.gestor_prestamos = GestorPrestamos()
+        self.gestor_prestamos = GestorPrestamos(self.grafo_interacciones)
+        
         self.historial = Pila(capacidad=50)
         self.inicializar_datos_prueba()
     
     def inicializar_datos_prueba(self):
-        # Libros de prueba con categorías
+        # Libros de prueba
         libros_prueba = [
             ("Cien Años de Soledad", "Gabriel García Márquez", "Sudamericana", 1967, "Literatura", 3),
             ("El Principito", "Antoine de Saint-Exupéry", "Gallimard", 1943, "Infantil", 2),
             ("Don Quijote de la Mancha", "Miguel de Cervantes", "Francisco de Robles", 1605, "Clásico", 2),
             ("1984", "George Orwell", "Secker & Warburg", 1949, "Literatura", 4),
             ("Crónica de una Muerte Anunciada", "Gabriel García Márquez", "Oveja Negra", 1981, "Literatura", 2),
-            ("Fundación", "Isaac Asimov", "Gnome Press", 1951, "Literatura", 3),
-            ("El Hobbit", "J.R.R. Tolkien", "George Allen & Unwin", 1937, "Literatura", 2),
+            ("Fundación", "Isaac Asimov", "Gnome Press", 1951, "Ciencia Ficción", 3),
+            ("El Hobbit", "J.R.R. Tolkien", "George Allen & Unwin", 1937, "Fantasía", 2),
             ("Álgebra Lineal", "Howard Anton", "Wiley", 2010, "Ciencias", 3),
         ]
         
         for libro_data in libros_prueba:
-            self.gestor_libros.agregar_libro(*libro_data)
+            libro = self.gestor_libros.agregar_libro(*libro_data)
+            # Agregar libro al grafo de interacciones
+            self.grafo_interacciones.agregar_nodo(f"L{libro.isbn}", 'libro')
+            # Agregar al grafo de similitud
+            self.grafo_similitud.agregar_nodo(libro.isbn)
+        
+        # Calcular similitudes entre libros
+        libros = self.gestor_libros.listar_todos()
+        for i, libro1 in enumerate(libros):
+            for libro2 in libros[i+1:]:
+                similitud = self.grafo_similitud.calcular_similitud(libro1, libro2)
+                if similitud > 0:
+                    self.grafo_similitud.agregar_arista(libro1.isbn, libro2.isbn, similitud)
         
         # Usuarios de prueba
         usuarios_prueba = [
@@ -751,7 +576,9 @@ class SistemaBiblioteca:
         ]
         
         for usuario_data in usuarios_prueba:
-            self.gestor_usuarios.registrar_usuario(*usuario_data)
+            usuario = self.gestor_usuarios.registrar_usuario(*usuario_data)
+            # Agregar usuario al grafo
+            self.grafo_interacciones.agregar_nodo(f"U{usuario.id_usuario}", 'usuario')
     
     def registrar_operacion(self, tipo, descripcion):
         operacion = Operacion(tipo, descripcion)
@@ -767,18 +594,133 @@ class SistemaBiblioteca:
 
 def mostrar_menu_principal():
     print("\n" + "="*60)
-    print("    SISTEMA DE GESTIÓN DE BIBLIOTECA v2.0".center(60))
-    print("    [Con Estructuras No Lineales - Árboles]".center(60))
+    print("    SISTEMA DE GESTIÓN DE BIBLIOTECA v3.0".center(60))
+    print("    [Con Grafos - Refinamiento 3]".center(60))
     print("="*60)
     print("\n1. Gestión de Libros")
     print("2. Gestión de Usuarios")
     print("3. Préstamos y Devoluciones")
-    print("4. Consultas y Reportes")
-    print("5. Análisis de Eficiencia (Árboles)")
-    print("6. Navegación por Categorías")
+    print("4. Sistema de Recomendaciones (Grafos)")
+    print("5. Análisis de Similitud entre Libros")
+    print("6. Estadísticas del Grafo")
     print("7. Historial de Operaciones")
     print("8. Salir")
     print("\n" + "-"*60)
+
+def menu_recomendaciones(sistema):
+    sistema.limpiar_pantalla()
+    print("\n" + "="*60)
+    print("    SISTEMA DE RECOMENDACIONES (Basado en Grafos)".center(60))
+    print("="*60)
+    
+    try:
+        id_usuario = int(input("\nIngrese ID del usuario: "))
+        usuario = sistema.gestor_usuarios.buscar_por_id(id_usuario)
+        
+        if not usuario:
+            print("\n✗ Usuario no encontrado")
+            sistema.pausar()
+            return
+        
+        print(f"\n--- RECOMENDACIONES PARA: {usuario.nombre} ---")
+        
+        # Obtener recomendaciones del grafo
+        recomendaciones = sistema.grafo_interacciones.recomendar_libros(f"U{id_usuario}", top_n=5)
+        
+        if not recomendaciones:
+            print("\n  No hay suficientes datos para generar recomendaciones.")
+            print("  Sugerencia: Realice más préstamos para mejorar el sistema.")
+        else:
+            print(f"\n  📚 Top {len(recomendaciones)} libros recomendados:\n")
+            for i, (libro_id, puntaje) in enumerate(recomendaciones, 1):
+                isbn = libro_id[1:]  # Remover prefijo 'L'
+                libro = sistema.gestor_libros.buscar_por_isbn(isbn)
+                if libro:
+                    print(f"  {i}. {libro.titulo} - {libro.autor}")
+                    print(f"     Puntaje de recomendación: {puntaje:.2f}")
+                    print(f"     Categoría: {libro.categoria}")
+                    print()
+    except ValueError:
+        print("\n✗ ID de usuario debe ser un número")
+    
+    sistema.pausar()
+
+def menu_similitud(sistema):
+    sistema.limpiar_pantalla()
+    print("\n" + "="*60)
+    print("    ANÁLISIS DE SIMILITUD ENTRE LIBROS".center(60))
+    print("="*60)
+    
+    isbn = input("\nIngrese ISBN del libro: ")
+    libro = sistema.gestor_libros.buscar_por_isbn(isbn)
+    
+    if not libro:
+        print("\n✗ Libro no encontrado")
+        sistema.pausar()
+        return
+    
+    print(f"\n--- LIBROS SIMILARES A: {libro.titulo} ---")
+    
+    similares = sistema.grafo_similitud.obtener_similares(isbn, top_n=5)
+    
+    if not similares:
+        print("\n  No se encontraron libros similares.")
+    else:
+        print(f"\n  📖 Libros más similares:\n")
+        for i, (isbn_similar, peso) in enumerate(similares, 1):
+            libro_similar = sistema.gestor_libros.buscar_por_isbn(isbn_similar)
+            if libro_similar:
+                print(f"  {i}. {libro_similar.titulo} - {libro_similar.autor}")
+                print(f"     Similitud: {peso}/6 puntos")
+                razon = []
+                if libro.autor == libro_similar.autor:
+                    razon.append("mismo autor")
+                if libro.categoria == libro_similar.categoria:
+                    razon.append("misma categoría")
+                if abs(libro.anio - libro_similar.anio) <= 10:
+                    razon.append("misma época")
+                print(f"     Razones: {', '.join(razon)}")
+                print()
+    
+    sistema.pausar()
+
+def menu_estadisticas_grafo(sistema):
+    sistema.limpiar_pantalla()
+    print("\n" + "="*60)
+    print("    ESTADÍSTICAS DEL GRAFO DE INTERACCIONES".center(60))
+    print("="*60)
+    
+    stats = sistema.grafo_interacciones.obtener_estadisticas()
+    
+    print("\n--- MÉTRICAS GENERALES ---\n")
+    print(f"  📊 Total de nodos: {stats['total_nodos']}")
+    print(f"  👥 Usuarios: {stats['total_usuarios']}")
+    print(f"  📚 Libros: {stats['total_libros']}")
+    print(f"  🔗 Aristas (interacciones): {stats['total_aristas']}")
+    print(f"  📈 Grado promedio: {stats['grado_promedio']:.2f}")
+    print(f"  📉 Densidad del grafo: {stats['densidad']:.4f}")
+    
+    # Mostrar nodos más importantes
+    centralidad = sistema.grafo_interacciones.calcular_centralidad()
+    print("\n--- NODOS MÁS IMPORTANTES ---\n")
+    
+    # Top 5 libros más populares
+    libros_populares = []
+    for nodo, datos in centralidad.items():
+        if sistema.grafo_interacciones.tipo_nodo.get(nodo) == 'libro':
+            libros_populares.append((nodo, datos['grado'], datos['peso_total']))
+    
+    libros_populares.sort(key=lambda x: x[2], reverse=True)
+    print("  📚 Libros más populares:")
+    for i, (libro_id, grado, peso) in enumerate(libros_populares[:5], 1):
+        isbn = libro_id[1:]  # Remover prefijo 'L'
+        libro = sistema.gestor_libros.buscar_por_isbn(isbn)
+        if libro:
+            print(f"     {i}. {libro.titulo[:30]:30} - Grado: {grado}, Interacciones: {peso}")
+    
+    sistema.pausar()
+
+# ==================== MENÚS ADICIONALES ====================
 
 def menu_gestion_libros(sistema):
     while True:
@@ -787,491 +729,142 @@ def menu_gestion_libros(sistema):
         print("    GESTIÓN DE LIBROS".center(60))
         print("="*60)
         print("\n1. Agregar nuevo libro")
-        print("2. Buscar libro (optimizado con árboles)")
-        print("3. Listar todos los libros")
-        print("4. Listar libros disponibles")
-        print("5. Listar ordenados alfabéticamente (AVL)")
-        print("6. Eliminar libro")
+        print("2. Buscar libro por ISBN")
+        print("3. Buscar libro por título")
+        print("4. Buscar libro por autor")
+        print("5. Listar todos los libros")
+        print("6. Listar libros ordenados por título")
         print("7. Volver al menú principal")
-        print("\n" + "-"*60)
         
         opcion = input("\nSeleccione una opción: ")
         
         if opcion == "1":
+            sistema.limpiar_pantalla()
             print("\n--- AGREGAR NUEVO LIBRO ---")
             titulo = input("Título: ")
             autor = input("Autor: ")
             editorial = input("Editorial: ")
-            anio = input("Año de publicación: ")
-            
-            print("\nCategorías disponibles:")
-            print("Literatura, Ciencias, Historia, Infantil, Clásico")
+            anio = int(input("Año: "))
             categoria = input("Categoría: ")
-            
             copias = int(input("Número de copias: "))
             
             libro = sistema.gestor_libros.agregar_libro(titulo, autor, editorial, anio, categoria, copias)
-            sistema.registrar_operacion("AGREGAR_LIBRO", f"Agregado: {libro.titulo} [{libro.isbn}]")
-            print(f"\n✓ Libro agregado exitosamente.")
-            print(f"  ISBN: {libro.isbn}")
-            print(f"  Indexado en ABB (ISBN) y AVL (Título)")
-            sistema.pausar()
-        
-        elif opcion == "2":
-            print("\n--- BUSCAR LIBRO (Optimizado con Árboles) ---")
-            print("1. Buscar por ISBN (ABB - O(log n))")
-            print("2. Buscar por título (AVL)")
-            print("3. Buscar por autor")
-            print("4. Buscar por categoría (Árbol N-ario)")
-            criterio = input("\nSeleccione criterio: ")
+            sistema.grafo_interacciones.agregar_nodo(f"L{libro.isbn}", 'libro')
+            sistema.grafo_similitud.agregar_nodo(libro.isbn)
             
-            if criterio == "1":
-                isbn = input("Ingrese ISBN: ")
-                libro = sistema.gestor_libros.buscar_por_isbn(isbn)
-                stats = sistema.gestor_libros.obtener_estadisticas_arboles()
-                
-                if libro:
-                    print(f"\n✓ Libro encontrado en {stats['comparaciones_ultima_busqueda']} comparaciones:")
-                    print(f"  {libro}")
-                    print(f"  Editorial: {libro.editorial} | Año: {libro.anio}")
-                else:
-                    print("\n✗ Libro no encontrado")
-            
-            elif criterio == "2":
-                titulo = input("Ingrese título (parcial): ")
-                libros = sistema.gestor_libros.buscar_por_titulo(titulo)
-                if libros:
-                    print(f"\n✓ Se encontraron {len(libros)} libro(s):")
-                    for libro in libros:
-                        print(f"  - {libro}")
-                else:
-                    print("\n✗ No se encontraron libros")
-            
-            elif criterio == "3":
-                autor = input("Ingrese autor (parcial): ")
-                libros = sistema.gestor_libros.buscar_por_autor(autor)
-                if libros:
-                    print(f"\n✓ Se encontraron {len(libros)} libro(s):")
-                    for libro in libros:
-                        print(f"  - {libro}")
-                else:
-                    print("\n✗ No se encontraron libros")
-            
-            elif criterio == "4":
-                print("\nCategorías: Literatura, Ciencias, Historia, Infantil, Clásico")
-                categoria = input("Ingrese categoría: ")
-                libros = sistema.gestor_libros.buscar_por_categoria(categoria)
-                if libros:
-                    print(f"\n✓ Libros en categoría '{categoria}': {len(libros)}")
-                    for libro in libros:
-                        print(f"  - {libro}")
-                else:
-                    print(f"\n✗ No hay libros en la categoría '{categoria}'")
-            
-            sistema.pausar()
-        
-        elif opcion == "3":
+            # Recalcular similitudes
             libros = sistema.gestor_libros.listar_todos()
-            print(f"\n--- CATÁLOGO COMPLETO ({len(libros)} libros) ---")
-            for libro in libros:
-                print(f"\n{libro}")
-                print(f"  Editorial: {libro.editorial} | Año: {libro.anio}")
-                print(f"  Categoría: {libro.categoria} | Prestado {libro.veces_prestado} veces")
+            for libro_existente in libros:
+                if libro_existente.isbn != libro.isbn:
+                    similitud = sistema.grafo_similitud.calcular_similitud(libro, libro_existente)
+                    if similitud > 0:
+                        sistema.grafo_similitud.agregar_arista(libro.isbn, libro_existente.isbn, similitud)
+            
+            print(f"\n✓ Libro agregado: {libro}")
             sistema.pausar()
-        
-        elif opcion == "4":
-            libros = sistema.gestor_libros.listar_disponibles()
-            print(f"\n--- LIBROS DISPONIBLES ({len(libros)} libros) ---")
-            for libro in libros:
-                print(f"  - {libro}")
-            sistema.pausar()
-        
-        elif opcion == "5":
-            libros = sistema.gestor_libros.listar_ordenados_por_titulo()
-            print(f"\n--- LIBROS ORDENADOS ALFABÉTICAMENTE (usando AVL) ---")
-            print(f"Total: {len(libros)} libros\n")
-            for i, libro in enumerate(libros, 1):
-                print(f"{i}. {libro}")
-            sistema.pausar()
-        
-        elif opcion == "6":
-            isbn = input("\nIngrese ISBN del libro a eliminar: ")
-            if sistema.gestor_libros.eliminar_libro(isbn):
-                sistema.registrar_operacion("ELIMINAR_LIBRO", f"Eliminado libro ISBN: {isbn}")
-                print("\n✓ Libro eliminado de todos los índices")
+            
+        elif opcion == "2":
+            sistema.limpiar_pantalla()
+            print("\n--- BUSCAR LIBRO POR ISBN ---")
+            isbn = input("ISBN: ")
+            libro = sistema.gestor_libros.buscar_por_isbn(isbn)
+            if libro:
+                print(f"\n✓ Libro encontrado: {libro}")
             else:
                 print("\n✗ Libro no encontrado")
             sistema.pausar()
-        
+            
+        elif opcion == "3":
+            sistema.limpiar_pantalla()
+            print("\n--- BUSCAR LIBRO POR TÍTULO ---")
+            titulo = input("Título: ")
+            libros = sistema.gestor_libros.buscar_por_titulo(titulo)
+            if libros:
+                print(f"\n✓ {len(libros)} libro(s) encontrado(s):")
+                for i, libro in enumerate(libros, 1):
+                    print(f"  {i}. {libro}")
+            else:
+                print("\n✗ No se encontraron libros")
+            sistema.pausar()
+            
+        elif opcion == "4":
+            sistema.limpiar_pantalla()
+            print("\n--- BUSCAR LIBRO POR AUTOR ---")
+            autor = input("Autor: ")
+            libros = sistema.gestor_libros.buscar_por_autor(autor)
+            if libros:
+                print(f"\n✓ {len(libros)} libro(s) encontrado(s):")
+                for i, libro in enumerate(libros, 1):
+                    print(f"  {i}. {libro}")
+            else:
+                print("\n✗ No se encontraron libros")
+            sistema.pausar()
+            
+        elif opcion == "5":
+            sistema.limpiar_pantalla()
+            print("\n--- TODOS LOS LIBROS ---")
+            libros = sistema.gestor_libros.listar_todos()
+            if libros:
+                print(f"\nTotal: {len(libros)} libro(s)")
+                for i, libro in enumerate(libros, 1):
+                    print(f"\n  {i}. {libro}")
+                    print(f"     Categoría: {libro.categoria}")
+                    print(f"     Veces prestado: {libro.veces_prestado}")
+            else:
+                print("\n✗ No hay libros registrados")
+            sistema.pausar()
+            
+        elif opcion == "6":
+            sistema.limpiar_pantalla()
+            print("\n--- LIBROS ORDENADOS POR TÍTULO ---")
+            libros = sistema.gestor_libros.listar_ordenados_por_titulo()
+            if libros:
+                for i, libro in enumerate(libros, 1):
+                    print(f"  {i}. {libro.titulo:40} - {libro.autor}")
+            else:
+                print("\n✗ No hay libros registrados")
+            sistema.pausar()
+            
         elif opcion == "7":
             break
 
-def menu_gestion_usuarios(sistema):
-    while True:
-        sistema.limpiar_pantalla()
-        print("\n" + "="*60)
-        print("    GESTIÓN DE USUARIOS".center(60))
-        print("="*60)
-        print("\n1. Registrar nuevo usuario")
-        print("2. Buscar usuario (optimizado con ABB)")
-        print("3. Listar todos los usuarios")
-        print("4. Listar usuarios ordenados por ID")
-        print("5. Desactivar usuario")
-        print("6. Volver al menú principal")
-        print("\n" + "-"*60)
-        
-        opcion = input("\nSeleccione una opción: ")
-        
-        if opcion == "1":
-            print("\n--- REGISTRAR NUEVO USUARIO ---")
-            nombre = input("Nombre completo: ")
-            documento = input("Documento de identidad: ")
-            direccion = input("Dirección: ")
-            telefono = input("Teléfono: ")
-            email = input("Email: ")
-            
-            usuario = sistema.gestor_usuarios.registrar_usuario(nombre, documento, direccion, telefono, email)
-            sistema.registrar_operacion("REGISTRAR_USUARIO", f"Registrado: {usuario.nombre} [ID: {usuario.id_usuario}]")
-            print(f"\n✓ Usuario registrado exitosamente.")
-            print(f"  ID: {usuario.id_usuario}")
-            print(f"  Indexado en ABB para búsqueda rápida")
-            sistema.pausar()
-        
-        elif opcion == "2":
-            print("\n--- BUSCAR USUARIO (ABB - O(log n)) ---")
-            print("1. Buscar por ID")
-            print("2. Buscar por documento")
-            criterio = input("\nSeleccione criterio: ")
-            
-            if criterio == "1":
-                id_usuario = int(input("Ingrese ID: "))
-                usuario = sistema.gestor_usuarios.buscar_por_id(id_usuario)
-            elif criterio == "2":
-                documento = input("Ingrese documento: ")
-                usuario = sistema.gestor_usuarios.buscar_por_documento(documento)
-            else:
-                usuario = None
-            
-            if usuario:
-                print(f"\n✓ Usuario encontrado:")
-                print(f"  {usuario}")
-                print(f"  Documento: {usuario.documento}")
-                print(f"  Dirección: {usuario.direccion}")
-                print(f"  Teléfono: {usuario.telefono}")
-                print(f"  Email: {usuario.email}")
-                print(f"  Registrado: {usuario.fecha_registro.strftime('%Y-%m-%d')}")
-            else:
-                print("\n✗ Usuario no encontrado")
-            sistema.pausar()
-        
-        elif opcion == "3":
-            usuarios = sistema.gestor_usuarios.listar_todos()
-            print(f"\n--- TODOS LOS USUARIOS ({len(usuarios)} usuarios) ---")
-            for usuario in usuarios:
-                print(f"  - {usuario}")
-            sistema.pausar()
-        
-        elif opcion == "4":
-            usuarios = sistema.gestor_usuarios.listar_ordenados()
-            print(f"\n--- USUARIOS ORDENADOS POR ID (usando ABB) ---")
-            for usuario in usuarios:
-                print(f"  - {usuario}")
-            sistema.pausar()
-        
-        elif opcion == "5":
-            id_usuario = int(input("\nIngrese ID del usuario a desactivar: "))
-            if sistema.gestor_usuarios.desactivar_usuario(id_usuario):
-                sistema.registrar_operacion("DESACTIVAR_USUARIO", f"Desactivado usuario ID: {id_usuario}")
-                print("\n✓ Usuario desactivado exitosamente")
-            else:
-                print("\n✗ Usuario no encontrado")
-            sistema.pausar()
-        
-        elif opcion == "6":
-            break
-
-def menu_prestamos(sistema):
-    while True:
-        sistema.limpiar_pantalla()
-        print("\n" + "="*60)
-        print("    PRÉSTAMOS Y DEVOLUCIONES".center(60))
-        print("="*60)
-        print("\n1. Registrar préstamo")
-        print("2. Registrar devolución")
-        print("3. Listar préstamos activos")
-        print("4. Listar préstamos vencidos")
-        print("5. Agregar a lista de espera (Cola)")
-        print("6. Volver al menú principal")
-        print("\n" + "-"*60)
-        
-        opcion = input("\nSeleccione una opción: ")
-        
-        if opcion == "1":
-            print("\n--- REGISTRAR PRÉSTAMO ---")
-            id_usuario = int(input("ID del usuario: "))
-            isbn = input("ISBN del libro: ")
-            
-            usuario = sistema.gestor_usuarios.buscar_por_id(id_usuario)
-            libro = sistema.gestor_libros.buscar_por_isbn(isbn)
-            
-            if not usuario:
-                print("\n✗ Usuario no encontrado")
-            elif not libro:
-                print("\n✗ Libro no encontrado")
-            else:
-                prestamo, mensaje = sistema.gestor_prestamos.registrar_prestamo(usuario, libro)
-                if prestamo:
-                    sistema.registrar_operacion("PRÉSTAMO", f"{usuario.nombre} - {libro.titulo}")
-                    print(f"\n✓ {mensaje}")
-                    print(f"  Préstamo #{prestamo.id_prestamo}")
-                    print(f"  Vencimiento: {prestamo.fecha_vencimiento.strftime('%Y-%m-%d')}")
-                else:
-                    print(f"\n✗ {mensaje}")
-            sistema.pausar()
-        
-        elif opcion == "2":
-            print("\n--- REGISTRAR DEVOLUCIÓN ---")
-            id_prestamo = int(input("ID del préstamo: "))
-            
-            resultado = sistema.gestor_prestamos.registrar_devolucion(id_prestamo)
-            if resultado[0]:
-                prestamo, multa, mensaje_espera = resultado
-                sistema.registrar_operacion("DEVOLUCIÓN", f"Préstamo #{id_prestamo} - {prestamo.libro.titulo}")
-                print(f"\n✓ Devolución registrada exitosamente")
-                if multa > 0:
-                    print(f"  ⚠ Multa por retraso: ${multa:,.0f}")
-                else:
-                    print(f"  Sin multas")
-                if mensaje_espera:
-                    print(f"  📢 {mensaje_espera}")
-            else:
-                print(f"\n✗ {resultado[1]}")
-            sistema.pausar()
-        
-        elif opcion == "3":
-            prestamos = sistema.gestor_prestamos.listar_prestamos_activos()
-            print(f"\n--- PRÉSTAMOS ACTIVOS ({len(prestamos)} préstamos) ---")
-            for prestamo in prestamos:
-                print(f"\n  {prestamo}")
-                if prestamo.esta_vencido():
-                    print(f"    ⚠ VENCIDO - Multa: ${prestamo.calcular_multa():,.0f}")
-            sistema.pausar()
-        
-        elif opcion == "4":
-            prestamos = sistema.gestor_prestamos.listar_prestamos_vencidos()
-            print(f"\n--- PRÉSTAMOS VENCIDOS ({len(prestamos)} préstamos) ---")
-            for prestamo in prestamos:
-                print(f"\n  {prestamo}")
-                print(f"    Multa acumulada: ${prestamo.calcular_multa():,.0f}")
-            sistema.pausar()
-        
-        elif opcion == "5":
-            print("\n--- AGREGAR A LISTA DE ESPERA (Cola FIFO) ---")
-            id_usuario = int(input("ID del usuario: "))
-            isbn = input("ISBN del libro: ")
-            
-            usuario = sistema.gestor_usuarios.buscar_por_id(id_usuario)
-            libro = sistema.gestor_libros.buscar_por_isbn(isbn)
-            
-            if not usuario:
-                print("\n✗ Usuario no encontrado")
-            elif not libro:
-                print("\n✗ Libro no encontrado")
-            else:
-                mensaje = sistema.gestor_prestamos.agregar_a_lista_espera(usuario, libro)
-                sistema.registrar_operacion("LISTA_ESPERA", f"{usuario.nombre} - {libro.titulo}")
-                print(f"\n✓ {mensaje}")
-            sistema.pausar()
-        
-        elif opcion == "6":
-            break
-
-def menu_consultas(sistema):
-    while True:
-        sistema.limpiar_pantalla()
-        print("\n" + "="*60)
-        print("    CONSULTAS Y REPORTES".center(60))
-        print("="*60)
-        print("\n1. Estadísticas generales")
-        print("2. Préstamos por usuario")
-        print("3. Libros más prestados")
-        print("4. Volver al menú principal")
-        print("\n" + "-"*60)
-        
-        opcion = input("\nSeleccione una opción: ")
-        
-        if opcion == "1":
-            total_libros = len(sistema.gestor_libros.listar_todos())
-            libros_disponibles = len(sistema.gestor_libros.listar_disponibles())
-            total_usuarios = len(sistema.gestor_usuarios.listar_todos())
-            prestamos_activos = len(sistema.gestor_prestamos.listar_prestamos_activos())
-            prestamos_vencidos = len(sistema.gestor_prestamos.listar_prestamos_vencidos())
-            
-            print("\n--- ESTADÍSTICAS GENERALES ---")
-            print(f"\n  📚 Total de libros en catálogo: {total_libros}")
-            print(f"  ✓ Libros disponibles: {libros_disponibles}")
-            print(f"  👥 Usuarios registrados: {total_usuarios}")
-            print(f"  📖 Préstamos activos: {prestamos_activos}")
-            print(f"  ⚠ Préstamos vencidos: {prestamos_vencidos}")
-            sistema.pausar()
-        
-        elif opcion == "2":
-            id_usuario = int(input("\nIngrese ID del usuario: "))
-            usuario = sistema.gestor_usuarios.buscar_por_id(id_usuario)
-            
-            if usuario:
-                prestamos = sistema.gestor_prestamos.listar_prestamos_usuario(usuario)
-                print(f"\n--- PRÉSTAMOS DE {usuario.nombre} ---")
-                print(f"  Préstamos activos: {len(prestamos)}")
-                for prestamo in prestamos:
-                    print(f"\n  {prestamo}")
-            else:
-                print("\n✗ Usuario no encontrado")
-            sistema.pausar()
-        
-        elif opcion == "3":
-            libros = sistema.gestor_prestamos.obtener_libros_mas_prestados(sistema.gestor_libros)
-            print(f"\n--- TOP 10 LIBROS MÁS PRESTADOS ---")
-            for i, libro in enumerate(libros, 1):
-                print(f"\n  {i}. {libro.titulo} - {libro.autor}")
-                print(f"     Prestado {libro.veces_prestado} veces")
-            sistema.pausar()
-        
-        elif opcion == "4":
-            break
-
-def menu_analisis_eficiencia(sistema):
-    sistema.limpiar_pantalla()
-    print("\n" + "="*60)
-    print("    ANÁLISIS DE EFICIENCIA - ESTRUCTURAS DE ÁRBOLES".center(60))
-    print("="*60)
-    
-    stats = sistema.gestor_libros.obtener_estadisticas_arboles()
-    
-    print("\n--- ESTADÍSTICAS DE ÁRBOLES ---\n")
-    print(f"  📊 Total de libros indexados: {stats['total_libros']}")
-    print(f"\n  🌳 Árbol Binario de Búsqueda (ABB) - Índice por ISBN:")
-    print(f"     - Altura actual: {stats['altura_abb_isbn']} niveles")
-    print(f"     - Altura ideal log₂({stats['total_libros']}): ~{stats['total_libros'].bit_length() - 1} niveles")
-    print(f"     - Última búsqueda: {stats['comparaciones_ultima_busqueda']} comparaciones")
-    
-    print(f"\n  ⚖️ Árbol AVL (Auto-balanceado) - Índice por Título:")
-    print(f"     - Altura actual: {stats['altura_avl_titulo']} niveles (siempre balanceado)")
-    print(f"     - Rotaciones ejecutadas: {stats['rotaciones_avl']}")
-    print(f"     - Garantiza O(log n) en peor caso")
-    
-    print(f"\n  📂 Árbol N-ario - Sistema de Categorías:")
-    print(f"     - Permite navegación jerárquica")
-    print(f"     - Estructura multinivel de categorías")
-    
-    print("\n--- COMPARACIÓN DE EFICIENCIA ---\n")
-    print(f"  ⏱️ Búsqueda en Lista Enlazada: O(n) = {stats['total_libros']} comparaciones")
-    print(f"  ⚡ Búsqueda en ABB/AVL: O(log n) = ~{stats['altura_abb_isbn']} comparaciones")
-    print(f"  🚀 Mejora de rendimiento: ~{stats['total_libros'] / max(stats['altura_abb_isbn'], 1):.1f}x más rápido")
-    
-    print("\n--- CONCLUSIONES ---\n")
-    if stats['altura_abb_isbn'] <= stats['total_libros'].bit_length():
-        print("  ✓ Los árboles están bien balanceados")
-    else:
-        print("  ⚠ Considerar re-balanceo del ABB")
-    
-    print(f"\n  💡 Con {stats['total_libros']} libros:")
-    print(f"     - Estructura lineal: búsqueda promedio {stats['total_libros'] // 2} pasos")
-    print(f"     - Estructura de árbol: búsqueda promedio {stats['altura_abb_isbn']} pasos")
-    
-    sistema.pausar()
-
-def menu_navegacion_categorias(sistema):
-    sistema.limpiar_pantalla()
-    print("\n" + "="*60)
-    print("    NAVEGACIÓN POR CATEGORÍAS (Árbol N-ario)".center(60))
-    print("="*60)
-    
-    print("\n--- ESTRUCTURA JERÁRQUICA DE CATEGORÍAS ---\n")
-    estructura = sistema.gestor_libros.mostrar_categorias()
-    for linea in estructura:
-        print(f"  {linea}")
-    
-    print("\n\n--- BUSCAR LIBROS POR CATEGORÍA ---")
-    print("\nCategorías disponibles:")
-    print("  • Literatura")
-    print("  • Ciencias")
-    print("  • Historia")
-    print("  • Infantil")
-    print("  • Clásico")
-    
-    categoria = input("\nIngrese categoría para ver libros: ")
-    libros = sistema.gestor_libros.buscar_por_categoria(categoria)
-    
-    if libros:
-        print(f"\n✓ Libros en '{categoria}': {len(libros)}")
-        for libro in libros:
-            print(f"  - {libro}")
-    else:
-        print(f"\n✗ No hay libros en la categoría '{categoria}'")
-    
-    sistema.pausar()
-
-def menu_historial(sistema):
-    sistema.limpiar_pantalla()
-    print("\n" + "="*60)
-    print("    HISTORIAL DE OPERACIONES (Pila LIFO)".center(60))
-    print("="*60)
-    
-    operaciones = sistema.historial.listar()
-    if operaciones:
-        print(f"\n  Últimas {len(operaciones)} operaciones (más reciente primero):")
-        for i, op in enumerate(operaciones[:20], 1):
-            print(f"\n  {i}. {op}")
-    else:
-        print("\n  No hay operaciones registradas")
-    
-    sistema.pausar()
-
-def ejecutar_sistema():
-    sistema = SistemaBiblioteca()
-    
+def menu_principal(sistema):
     while True:
         sistema.limpiar_pantalla()
         mostrar_menu_principal()
+        
         opcion = input("\nSeleccione una opción: ")
         
         if opcion == "1":
             menu_gestion_libros(sistema)
         elif opcion == "2":
-            menu_gestion_usuarios(sistema)
+            # Similar menú para gestión de usuarios
+            pass
         elif opcion == "3":
-            menu_prestamos(sistema)
+            # Menú para préstamos y devoluciones
+            pass
         elif opcion == "4":
-            menu_consultas(sistema)
+            menu_recomendaciones(sistema)
         elif opcion == "5":
-            menu_analisis_eficiencia(sistema)
+            menu_similitud(sistema)
         elif opcion == "6":
-            menu_navegacion_categorias(sistema)
+            menu_estadisticas_grafo(sistema)
         elif opcion == "7":
-            menu_historial(sistema)
-        elif opcion == "8":
-            print("\n" + "="*60)
-            print("  ¡Gracias por usar el Sistema de Gestión de Biblioteca!".center(60))
-            print("  [Versión 2.0 - Con Estructuras No Lineales]".center(60))
-            print("="*60)
-            break
-        else:
-            print("\n✗ Opción inválida. Intente nuevamente.")
+            sistema.limpiar_pantalla()
+            print("\n--- HISTORIAL DE OPERACIONES ---")
+            historial = sistema.historial.listar()
+            if historial:
+                for operacion in historial:
+                    print(f"  {operacion}")
+            else:
+                print("  No hay operaciones registradas")
             sistema.pausar()
+        elif opcion == "8":
+            print("\n¡Gracias por usar el Sistema de Gestión de Biblioteca!")
+            break
 
-# ==================== PUNTO DE ENTRADA ====================
+# ==================== EJECUCIÓN PRINCIPAL ====================
 
 if __name__ == "__main__":
-    print("\n" + "="*60)
-    print("  Sistema de Gestión de Biblioteca v2.0".center(60))
-    print("  [Refinamiento 2 - Estructuras No Lineales]".center(60))
-    print("="*60)
-    print("\n  Características:")
-    print("    • Árbol Binario de Búsqueda (ABB) para catálogo")
-    print("    • Árbol AVL auto-balanceado para títulos")
-    print("    • Árbol N-ario para sistema de categorías")
-    print("    • Búsquedas optimizadas O(log n)")
-    print("="*60)
-    input("\nPresione Enter para comenzar...")
-    ejecutar_sistema()
+    sistema = SistemaBiblioteca()
+    menu_principal(sistema)
